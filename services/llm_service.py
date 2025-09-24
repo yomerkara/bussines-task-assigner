@@ -1,534 +1,337 @@
 """
-services/llm_service.py
-LLM integration with local/free options for development and GPT-4 for production
+services/workday_llm_service.py
+Main LLM service for Workday assistant functionality
+Integrates with existing Ollama setup from AI Assistant project
 """
 
-import os
 import json
 import logging
-import requests
-from typing import Dict, List, Any, Optional, Union
-from abc import ABC, abstractmethod
+from typing import Dict, List, Any, Optional, Tuple
+
+# Import from existing AI Assistant project
+from services.llm_service import LLMService
+from prompts.prompt_manager import get_prompt_manager, WorkdayPromptBuilder
+from models.workday_task import (
+    WorkdayMessage, WorkdayTask, TodoItem, FollowUpItem,
+    MessageAnalysis, MessageType, UrgencyLevel
+)
 
 logger = logging.getLogger(__name__)
 
 
-class LLMProvider(ABC):
-    """Abstract base class for LLM providers"""
-
-    @abstractmethod
-    def generate_response(self, messages: List[Dict[str, str]], **kwargs) -> Dict[str, Any]:
-        """Generate response from LLM"""
-        pass
-
-    @abstractmethod
-    def get_provider_name(self) -> str:
-        """Get provider name"""
-        pass
-
-
-class OllamaProvider(LLMProvider):
-    """Local Ollama provider - completely free"""
-
-    def __init__(self, model: str = "llama2", base_url: str = "http://localhost:11434"):
-        """
-        Initialize Ollama provider
-
-        Args:
-            model: Model to use (llama2, mistral, codellama, etc.)
-            base_url: Ollama server URL
-        """
-        self.model = model
-        self.base_url = base_url
-        self.api_url = f"{base_url}/api/generate"
-
-    def generate_response(self, messages: List[Dict[str, str]], **kwargs) -> Dict[str, Any]:
-        """Generate response using local Ollama"""
-        try:
-            # Convert messages to prompt for Ollama
-            prompt = self._messages_to_prompt(messages)
-
-            payload = {
-                "model": self.model,
-                "prompt": prompt,
-                "stream": False,
-                "options": {
-                    "temperature": kwargs.get('temperature', 0.7),
-                    "top_p": kwargs.get('top_p', 0.9)
-                }
-            }
-
-            response = requests.post(self.api_url, json=payload, timeout=120)
-
-            if response.status_code == 200:
-                result = response.json()
-                return {
-                    'success': True,
-                    'response': result.get('response', ''),
-                    'usage': {
-                        'total_tokens': len(prompt.split()) + len(result.get('response', '').split())
-                    },
-                    'model': self.model,
-                    'provider': 'ollama'
-                }
-            else:
-                return {
-                    'success': False,
-                    'error': f"Ollama API error: {response.status_code}",
-                    'provider': 'ollama'
-                }
-
-        except requests.exceptions.ConnectionError:
-            return {
-                'success': False,
-                'error': "Cannot connect to Ollama. Is it running on localhost:11434?",
-                'provider': 'ollama'
-            }
-        except Exception as e:
-            logger.error(f"Ollama error: {str(e)}")
-            return {
-                'success': False,
-                'error': str(e),
-                'provider': 'ollama'
-            }
-
-    def _messages_to_prompt(self, messages: List[Dict[str, str]]) -> str:
-        """Convert OpenAI-style messages to single prompt"""
-        prompt_parts = []
-
-        for message in messages:
-            role = message.get('role', 'user')
-            content = message.get('content', '')
-
-            if role == 'system':
-                prompt_parts.append(f"System: {content}")
-            elif role == 'user':
-                prompt_parts.append(f"User: {content}")
-            elif role == 'assistant':
-                prompt_parts.append(f"Assistant: {content}")
-
-        prompt_parts.append("Assistant:")
-        return "\n\n".join(prompt_parts)
-
-    def get_provider_name(self) -> str:
-        return f"Ollama ({self.model})"
-
-
-class HuggingFaceProvider(LLMProvider):
-    """Hugging Face Inference API - free tier available"""
-
-    def __init__(self, model: str = "microsoft/DialoGPT-medium", api_key: str = None):
-        """
-        Initialize Hugging Face provider
-
-        Args:
-            model: Model to use
-            api_key: HF API key (optional for some models)
-        """
-        self.model = model
-        self.api_key = api_key
-        self.api_url = f"https://api-inference.huggingface.co/models/{model}"
-
-    def generate_response(self, messages: List[Dict[str, str]], **kwargs) -> Dict[str, Any]:
-        """Generate response using Hugging Face Inference API"""
-        try:
-            # Convert messages to text
-            text_input = self._messages_to_text(messages)
-
-            headers = {}
-            if self.api_key:
-                headers["Authorization"] = f"Bearer {self.api_key}"
-
-            payload = {
-                "inputs": text_input,
-                "parameters": {
-                    "max_new_tokens": kwargs.get('max_tokens', 500),
-                    "temperature": kwargs.get('temperature', 0.7),
-                    "return_full_text": False
-                }
-            }
-
-            response = requests.post(self.api_url, headers=headers, json=payload, timeout=60)
-
-            if response.status_code == 200:
-                result = response.json()
-                if isinstance(result, list) and len(result) > 0:
-                    generated_text = result[0].get('generated_text', '')
-                else:
-                    generated_text = str(result)
-
-                return {
-                    'success': True,
-                    'response': generated_text,
-                    'usage': {'total_tokens': len(text_input.split()) + len(generated_text.split())},
-                    'model': self.model,
-                    'provider': 'huggingface'
-                }
-            else:
-                return {
-                    'success': False,
-                    'error': f"HuggingFace API error: {response.status_code} - {response.text}",
-                    'provider': 'huggingface'
-                }
-
-        except Exception as e:
-            logger.error(f"HuggingFace error: {str(e)}")
-            return {
-                'success': False,
-                'error': str(e),
-                'provider': 'huggingface'
-            }
-
-    def _messages_to_text(self, messages: List[Dict[str, str]]) -> str:
-        """Convert messages to text input"""
-        return messages[-1].get('content', '') if messages else ""
-
-    def get_provider_name(self) -> str:
-        return f"HuggingFace ({self.model.split('/')[-1]})"
-
-
-class OpenAIProvider(LLMProvider):
-    """OpenAI GPT-4 provider for production"""
-
-    def __init__(self, api_key: str, model: str = "gpt-4"):
-        """Initialize OpenAI provider"""
-        self.api_key = api_key
-        self.model = model
-        try:
-            import openai
-            self.client = openai.OpenAI(api_key=api_key)
-        except ImportError:
-            raise ImportError("openai package not installed. Run: pip install openai")
-
-    def generate_response(self, messages: List[Dict[str, str]], **kwargs) -> Dict[str, Any]:
-        """Generate response using OpenAI API"""
-        try:
-            response = self.client.chat.completions.create(
-                model=self.model,
-                messages=messages,
-                temperature=kwargs.get('temperature', 0.7),
-                max_tokens=kwargs.get('max_tokens', 2000)
-            )
-
-            return {
-                'success': True,
-                'response': response.choices[0].message.content,
-                'usage': {
-                    'prompt_tokens': response.usage.prompt_tokens,
-                    'completion_tokens': response.usage.completion_tokens,
-                    'total_tokens': response.usage.total_tokens
-                },
-                'model': self.model,
-                'provider': 'openai'
-            }
-
-        except Exception as e:
-            logger.error(f"OpenAI API error: {str(e)}")
-            return {
-                'success': False,
-                'error': str(e),
-                'provider': 'openai'
-            }
-
-    def get_provider_name(self) -> str:
-        return f"OpenAI ({self.model})"
-
-
-class MockProvider(LLMProvider):
-    """Mock provider for testing without any API"""
-
-    def __init__(self):
-        pass
-
-    def generate_response(self, messages: List[Dict[str, str]], **kwargs) -> Dict[str, Any]:
-        """Generate mock response"""
-        user_message = ""
-        for msg in reversed(messages):
-            if msg.get('role') == 'user':
-                user_message = msg.get('content', '')
-                break
-
-        # Simple mock responses based on keywords
-        if 'document' in user_message.lower() or 'inventory' in user_message.lower():
-            response = "Based on the document provided, I can see that there are 68 laptops in the current inventory (45 Dell laptops and 23 MacBook Pros). The document indicates that replacements are needed for devices older than 3 years."
-        elif 'jira' in user_message.lower() or 'ticket' in user_message.lower():
-            response = '{"title": "Update Computer Inventory", "description": "Update the computer inventory spreadsheet with latest hardware information including model numbers, purchase dates, and current status.", "priority": "normal", "tags": ["inventory", "it", "maintenance"], "estimated_effort": 3}'
-        elif 'search' in user_message.lower():
-            response = "Based on the search results provided, AI workplace assistants offer several key benefits: improved task completion times (32% faster according to MIT), increased adoption rates (67% of companies implementing AI-powered task management), and enhanced productivity through automated workflow management."
-        else:
-            response = f"I understand you're asking about: {user_message[:50]}... This is a mock response for development testing. The system is working correctly and would provide a detailed answer in production."
-
-        return {
-            'success': True,
-            'response': response,
-            'usage': {'total_tokens': len(user_message.split()) + len(response.split())},
-            'model': 'mock-model',
-            'provider': 'mock'
-        }
-
-    def get_provider_name(self) -> str:
-        return "Mock Provider (Development Only)"
-
-
-class LLMService:
-    """Main LLM service with configurable providers"""
+class WorkdayLLMService:
+    """Main LLM service for Workday functionality"""
 
     def __init__(self, log_callback=None):
-        """Initialize LLM service"""
-        self.log_callback = log_callback or self._default_log
-        self.provider: Optional[LLMProvider] = None
-        self.current_provider_name = None
+        """Initialize Workday LLM service
 
-        # Initialize based on environment
-        self._initialize_provider()
+        Args:
+            log_callback: Optional logging callback function
+        """
+        self.llm_service = LLMService(log_callback)
+        self.prompt_manager = get_prompt_manager()
+        self.prompt_builder = WorkdayPromptBuilder(self.prompt_manager)
+        self.log_callback = log_callback or self._default_log
 
     def _default_log(self, step: str, details: Any, status: str = "INFO"):
         """Default logging if no callback provided"""
         logger.info(f"[{step}] {details}")
 
-    def _initialize_provider(self):
-        """Initialize LLM provider based on environment configuration"""
-        environment = os.getenv('ENVIRONMENT', 'development').lower()
+    def analyze_message(self, message: str, sender_info: Dict[str, Any],
+                       mentioned_people: List[Dict[str, Any]],
+                       referenced_documents: List[Dict[str, Any]]) -> MessageAnalysis:
+        """Analyze a workplace message using LLM
 
-        if environment == 'production':
-            self._setup_openai_provider()
-        else:
-            # Try providers in order: Ollama -> HuggingFace -> Mock
-            if not self._setup_ollama_provider():
-                if not self._setup_huggingface_provider():
-                    self._setup_mock_provider()
+        Args:
+            message: Original message text
+            sender_info: Information about sender
+            mentioned_people: List of mentioned people
+            referenced_documents: List of referenced documents
 
-    def _setup_ollama_provider(self) -> bool:
-        """Setup Ollama provider for local development"""
+        Returns:
+            MessageAnalysis object with analysis results
+        """
+        self.log_callback("MESSAGE_ANALYSIS_START", f"Analyzing message from {sender_info.get('name', 'Unknown')}")
+
         try:
-            model = os.getenv('OLLAMA_MODEL', 'llama2')
-            base_url = os.getenv('OLLAMA_BASE_URL', 'http://localhost:11434')
+            # Build context for message analysis prompt
+            context = self.prompt_builder.build_message_analysis_context(
+                message, sender_info, mentioned_people, referenced_documents
+            )
 
-            provider = OllamaProvider(model, base_url)
+            # Get formatted prompt
+            prompt = self.prompt_manager.get_prompt("MESSAGE_ANALYSIS_PROMPT", **context)
 
-            # Test connection
-            test_result = provider.generate_response([{"role": "user", "content": "Hello"}])
+            # Generate analysis using LLM
+            result = self.llm_service.generate_response(prompt, temperature=0.3)
 
-            if test_result['success']:
-                self.provider = provider
-                self.current_provider_name = provider.get_provider_name()
-                self.log_callback("LLM_PROVIDER_INITIALIZED",
-                                  f"Successfully initialized {self.current_provider_name}", "SUCCESS")
-                return True
+            if result['success']:
+                # Parse JSON response
+                try:
+                    analysis_data = json.loads(result['response'])
+
+                    # Convert to MessageAnalysis object
+                    analysis = MessageAnalysis(
+                        message_type=MessageType(analysis_data.get('message_type', 'general_query')),
+                        urgency=UrgencyLevel(analysis_data.get('urgency', 'normal')),
+                        cross_department=analysis_data.get('cross_department', False),
+                        language=analysis_data.get('language', 'english'),
+                        clean_description=analysis_data.get('clean_description', message),
+                        required_actions=analysis_data.get('required_actions', []),
+                        confidence=analysis_data.get('confidence', 0.5),
+                        reasoning=analysis_data.get('reasoning', '')
+                    )
+
+                    self.log_callback("MESSAGE_ANALYSIS_SUCCESS", {
+                        'type': analysis.message_type.value,
+                        'urgency': analysis.urgency.value,
+                        'confidence': analysis.confidence
+                    })
+
+                    return analysis
+
+                except (json.JSONDecodeError, ValueError, KeyError) as e:
+                    self.log_callback("MESSAGE_ANALYSIS_PARSE_ERROR", str(e), "ERROR")
+                    # Return default analysis on parse error
+                    return self._create_fallback_analysis(message, mentioned_people)
             else:
-                self.log_callback("OLLAMA_CONNECTION_FAILED", test_result['error'], "WARNING")
-                return False
+                self.log_callback("MESSAGE_ANALYSIS_LLM_ERROR", result.get('error', 'Unknown error'), "ERROR")
+                return self._create_fallback_analysis(message, mentioned_people)
 
         except Exception as e:
-            self.log_callback("OLLAMA_SETUP_ERROR", f"Failed to setup Ollama: {str(e)}", "WARNING")
-            return False
+            self.log_callback("MESSAGE_ANALYSIS_EXCEPTION", str(e), "ERROR")
+            return self._create_fallback_analysis(message, mentioned_people)
 
-    def _setup_huggingface_provider(self) -> bool:
-        """Setup HuggingFace provider"""
+    def _create_fallback_analysis(self, message: str, mentioned_people: List[Dict[str, Any]]) -> MessageAnalysis:
+        """Create fallback analysis when LLM fails"""
+        # Simple rule-based analysis as fallback
+        urgency = UrgencyLevel.NORMAL
+        message_type = MessageType.GENERAL_QUERY
+
+        # Check for urgency keywords
+        urgent_keywords = ['urgent', 'asap', 'critical', 'immediately', 'acil', 'hemen']
+        if any(keyword in message.lower() for keyword in urgent_keywords):
+            urgency = UrgencyLevel.URGENT
+
+        # Check for task assignment
+        if mentioned_people and any(word in message.lower() for word in ['please', 'can you', 'need', 'help']):
+            message_type = MessageType.TASK_ASSIGNMENT
+
+        return MessageAnalysis(
+            message_type=message_type,
+            urgency=urgency,
+            cross_department=False,
+            language='english',
+            clean_description=message,
+            required_actions=['create_jira'] if message_type == MessageType.TASK_ASSIGNMENT else [],
+            confidence=0.3,
+            reasoning='Fallback analysis - LLM unavailable'
+        )
+
+    def generate_jira_ticket(self, task_description: str, assignee_info: Dict[str, Any],
+                           sender_info: Dict[str, Any], urgency: UrgencyLevel,
+                           referenced_documents: List[Dict[str, Any]]) -> WorkdayTask:
+        """Generate JIRA ticket details using LLM
+
+        Args:
+            task_description: Clean task description
+            assignee_info: Information about assignee
+            sender_info: Information about sender
+            urgency: Task urgency level
+            referenced_documents: Referenced documents
+
+        Returns:
+            WorkdayTask object with JIRA details
+        """
+        self.log_callback("JIRA_GENERATION_START", f"Generating JIRA ticket for {assignee_info.get('name', 'Unknown')}")
+
         try:
-            model = os.getenv('HF_MODEL', 'microsoft/DialoGPT-medium')
-            api_key = os.getenv('HF_API_KEY')  # Optional
+            # Build context for JIRA prompt
+            context = self.prompt_builder.build_jira_context(
+                task_description, assignee_info, sender_info, urgency.value, referenced_documents
+            )
 
-            provider = HuggingFaceProvider(model, api_key)
+            # Get formatted prompt
+            prompt = self.prompt_manager.get_prompt("JIRA_TICKET_GENERATION_PROMPT", **context)
 
-            # Test with simple query
-            test_result = provider.generate_response([{"role": "user", "content": "Hi"}])
+            # Generate JIRA details using LLM
+            result = self.llm_service.generate_response(prompt, temperature=0.3)
 
-            if test_result['success']:
-                self.provider = provider
-                self.current_provider_name = provider.get_provider_name()
-                self.log_callback("LLM_PROVIDER_INITIALIZED",
-                                  f"Successfully initialized {self.current_provider_name}", "SUCCESS")
-                return True
+            if result['success']:
+                try:
+                    jira_data = json.loads(result['response'])
+
+                    # Create WorkdayTask object
+                    task = WorkdayTask(
+                        title=jira_data.get('title', task_description[:80]),
+                        description=jira_data.get('description', task_description),
+                        assignee_email=assignee_info.get('email', ''),
+                        assignee_name=assignee_info.get('name', ''),
+                        assignee_department=assignee_info.get('department', ''),
+                        requester_email=sender_info.get('email', ''),
+                        requester_name=sender_info.get('name', ''),
+                        urgency=UrgencyLevel(jira_data.get('priority', 'normal').lower()),
+                        story_points=jira_data.get('story_points', 3),
+                        tags=jira_data.get('tags', []),
+                        project=jira_data.get('project', 'GENERAL'),
+                        acceptance_criteria=jira_data.get('acceptance_criteria', []),
+                        linked_documents=jira_data.get('linked_documents', [])
+                    )
+
+                    self.log_callback("JIRA_GENERATION_SUCCESS", {
+                        'title': task.title,
+                        'priority': task.urgency.value,
+                        'story_points': task.story_points
+                    })
+
+                    return task
+
+                except (json.JSONDecodeError, ValueError, KeyError) as e:
+                    self.log_callback("JIRA_GENERATION_PARSE_ERROR", str(e), "ERROR")
+                    return self._create_fallback_jira_task(task_description, assignee_info, sender_info, urgency)
             else:
-                self.log_callback("HF_CONNECTION_FAILED", test_result['error'], "WARNING")
-                return False
+                self.log_callback("JIRA_GENERATION_LLM_ERROR", result.get('error', 'Unknown error'), "ERROR")
+                return self._create_fallback_jira_task(task_description, assignee_info, sender_info, urgency)
 
         except Exception as e:
-            self.log_callback("HF_SETUP_ERROR", f"Failed to setup HuggingFace: {str(e)}", "WARNING")
-            return False
+            self.log_callback("JIRA_GENERATION_EXCEPTION", str(e), "ERROR")
+            return self._create_fallback_jira_task(task_description, assignee_info, sender_info, urgency)
 
-    def _setup_mock_provider(self):
-        """Setup mock provider as fallback"""
-        self.provider = MockProvider()
-        self.current_provider_name = self.provider.get_provider_name()
-        self.log_callback("LLM_PROVIDER_INITIALIZED",
-                          "Using mock provider for development", "INFO")
+    def _create_fallback_jira_task(self, task_description: str, assignee_info: Dict[str, Any],
+                                  sender_info: Dict[str, Any], urgency: UrgencyLevel) -> WorkdayTask:
+        """Create fallback JIRA task when LLM fails"""
+        return WorkdayTask(
+            title=task_description[:80] + "..." if len(task_description) > 80 else task_description,
+            description=task_description,
+            assignee_email=assignee_info.get('email', ''),
+            assignee_name=assignee_info.get('name', ''),
+            assignee_department=assignee_info.get('department', ''),
+            requester_email=sender_info.get('email', ''),
+            requester_name=sender_info.get('name', ''),
+            urgency=urgency,
+            story_points=3,
+            tags=[assignee_info.get('department', 'general').lower()],
+            project='GENERAL'
+        )
 
-    def _setup_openai_provider(self):
-        """Setup OpenAI provider for production"""
-        api_key = os.getenv('OPENAI_API_KEY')
-        model = os.getenv('OPENAI_MODEL', 'gpt-4')
+    def query_documents(self, query: str, document_context: str,
+                       requester_info: Dict[str, Any]) -> Dict[str, Any]:
+        """Query documents using existing document QA functionality
 
-        if not api_key:
-            self.log_callback("OPENAI_API_KEY_MISSING",
-                              "OpenAI API key not found, using mock provider", "WARNING")
-            self._setup_mock_provider()
-            return
+        Args:
+            query: Search query
+            document_context: Retrieved document content
+            requester_info: Information about requester
+
+        Returns:
+            Document QA results
+        """
+        self.log_callback("DOCUMENT_QA_START", f"Querying documents for {requester_info.get('name', 'Unknown')}")
 
         try:
-            self.provider = OpenAIProvider(api_key, model)
-            self.current_provider_name = self.provider.get_provider_name()
-            self.log_callback("LLM_PROVIDER_INITIALIZED",
-                              f"Successfully initialized {self.current_provider_name}", "SUCCESS")
+            # Build context for document QA prompt
+            context = self.prompt_builder.build_document_qa_context(
+                query, query, [], requester_info, document_context
+            )
+
+            # Get formatted prompt
+            prompt = self.prompt_manager.get_prompt("DOCUMENT_QA_PROMPT", **context)
+
+            # Query documents using existing LLM service
+            result = self.llm_service.generate_response(prompt, temperature=0.3)
+
+            if result['success']:
+                try:
+                    qa_data = json.loads(result['response'])
+
+                    self.log_callback("DOCUMENT_QA_SUCCESS", {
+                        'found_info': qa_data.get('found_relevant_info', False),
+                        'confidence': qa_data.get('confidence', 0.5)
+                    })
+
+                    return {
+                        'success': True,
+                        'found_relevant_info': qa_data.get('found_relevant_info', False),
+                        'summary': qa_data.get('summary', ''),
+                        'key_points': qa_data.get('key_points', []),
+                        'recommendations': qa_data.get('recommendations', []),
+                        'missing_info': qa_data.get('missing_info', ''),
+                        'confidence': qa_data.get('confidence', 0.5)
+                    }
+
+                except (json.JSONDecodeError, ValueError, KeyError) as e:
+                    self.log_callback("DOCUMENT_QA_PARSE_ERROR", str(e), "ERROR")
+                    return {
+                        'success': False,
+                        'error': f'Failed to parse document QA response: {str(e)}',
+                        'raw_response': result['response']
+                    }
+            else:
+                self.log_callback("DOCUMENT_QA_LLM_ERROR", result.get('error', 'Unknown error'), "ERROR")
+                return {
+                    'success': False,
+                    'error': result.get('error', 'Unknown LLM error')
+                }
+
         except Exception as e:
-            self.log_callback("LLM_PROVIDER_ERROR",
-                              f"Failed to initialize OpenAI: {str(e)}", "ERROR")
-            self._setup_mock_provider()
+            self.log_callback("DOCUMENT_QA_EXCEPTION", str(e), "ERROR")
+            return {
+                'success': False,
+                'error': str(e)
+            }
+
+    def generate_todo_updates(self, workday_task: WorkdayTask) -> Tuple[TodoItem, FollowUpItem]:
+        """Generate TODO and follow-up items for task assignment
+
+        Args:
+            workday_task: The created workday task
+
+        Returns:
+            Tuple of (TodoItem for assignee, FollowUpItem for requester)
+        """
+        self.log_callback("TODO_GENERATION_START", f"Generating TODO items for task: {workday_task.title}")
+
+        try:
+            # Create TODO item for assignee
+            todo_item = TodoItem(
+                title=workday_task.title,
+                description=workday_task.description,
+                assignee_email=workday_task.assignee_email,
+                priority=workday_task.urgency,
+                due_date=workday_task.due_date,
+                related_jira_ticket=workday_task.id,
+                tags=workday_task.tags + ['workday-assigned']
+            )
+
+            # Create follow-up item for requester
+            followup_item = FollowUpItem(
+                task_title=workday_task.title,
+                assignee_name=workday_task.assignee_name,
+                assignee_email=workday_task.assignee_email,
+                expected_completion=workday_task.due_date,
+                reminder_date=workday_task.due_date,
+                related_jira_ticket=workday_task.id
+            )
+
+            self.log_callback("TODO_GENERATION_SUCCESS", {
+                'todo_created': True,
+                'followup_created': True
+            })
+
+            return todo_item, followup_item
+
+        except Exception as e:
+            self.log_callback("TODO_GENERATION_EXCEPTION", str(e), "ERROR")
+            # Return minimal items on error
+            return (
+                TodoItem(title=workday_task.title, assignee_email=workday_task.assignee_email),
+                FollowUpItem(task_title=workday_task.title, assignee_name=workday_task.assignee_name)
+            )
 
     def is_available(self) -> bool:
         """Check if LLM service is available"""
-        return self.provider is not None
+        return self.llm_service.is_available()
 
     def get_current_provider(self) -> str:
-        """Get current provider name"""
-        return self.current_provider_name or "None"
-
-    def document_qa(self, query: str, document_context: str, system_prompt: str = None) -> Dict[str, Any]:
-        """Perform document QA using LLM"""
-        if not self.is_available():
-            return {'success': False, 'error': 'LLM service not available', 'response': None}
-
-        self.log_callback("DOCUMENT_QA_START", f"Processing query: {query[:50]}...")
-
-        messages = []
-
-        if system_prompt:
-            messages.append({"role": "system", "content": system_prompt})
-        else:
-            messages.append({
-                "role": "system",
-                "content": "You are a helpful workplace assistant. Answer questions based on the provided document context. If the answer is not in the documents, say so clearly. Be concise and professional."
-            })
-
-        user_message = f"""Document Context:
-{document_context}
-
-Question: {query}
-
-Please answer the question based on the document context provided."""
-
-        messages.append({"role": "user", "content": user_message})
-
-        result = self.provider.generate_response(messages, temperature=0.3, max_tokens=1000)
-
-        if result['success']:
-            self.log_callback("DOCUMENT_QA_SUCCESS",
-                              f"Generated response ({result.get('usage', {}).get('total_tokens', 'unknown')} tokens)")
-        else:
-            self.log_callback("DOCUMENT_QA_ERROR", result['error'], "ERROR")
-
-        return result
-
-    def web_search_synthesis(self, query: str, search_results: List[str], system_prompt: str = None) -> Dict[str, Any]:
-        """Synthesize web search results using LLM"""
-        if not self.is_available():
-            return {'success': False, 'error': 'LLM service not available', 'response': None}
-
-        self.log_callback("WEB_SEARCH_SYNTHESIS_START", f"Synthesizing {len(search_results)} search results")
-
-        messages = []
-
-        if system_prompt:
-            messages.append({"role": "system", "content": system_prompt})
-        else:
-            messages.append({
-                "role": "system",
-                "content": "You are a helpful workplace assistant. Synthesize information from web search results to answer user questions. Be accurate and cite sources when relevant."
-            })
-
-        search_context = "\n\n".join([f"Source {i + 1}: {result}" for i, result in enumerate(search_results)])
-
-        user_message = f"""Search Results:
-{search_context}
-
-Original Query: {query}
-
-Please synthesize the search results to provide a comprehensive answer to the query."""
-
-        messages.append({"role": "user", "content": user_message})
-
-        result = self.provider.generate_response(messages, temperature=0.5, max_tokens=1500)
-
-        if result['success']:
-            self.log_callback("WEB_SEARCH_SYNTHESIS_SUCCESS",
-                              f"Synthesized response ({result.get('usage', {}).get('total_tokens', 'unknown')} tokens)")
-        else:
-            self.log_callback("WEB_SEARCH_SYNTHESIS_ERROR", result['error'], "ERROR")
-
-        return result
-
-    def generate_jira_details(self, task_description: str, assignee_info: Dict[str, Any]) -> Dict[str, Any]:
-        """Generate detailed JIRA ticket information using LLM"""
-        if not self.is_available():
-            return {
-                'success': False,
-                'error': 'LLM service not available',
-                'title': task_description[:60] + "..." if len(task_description) > 60 else task_description,
-                'description': task_description,
-                'tags': ['general']
-            }
-
-        self.log_callback("JIRA_GENERATION_START",
-                          f"Generating JIRA details for: {assignee_info.get('name', 'unknown')}")
-
-        messages = [
-            {
-                "role": "system",
-                "content": """You are a workplace task management assistant. Generate professional JIRA ticket details from user requests.
-
-Respond with a JSON object containing:
-- title: Clear, concise ticket title (max 80 characters)
-- description: Detailed description with acceptance criteria
-- priority: urgent/high/normal/low
-- tags: Array of relevant tags
-- estimated_effort: rough estimate (1-8 story points)"""
-            },
-            {
-                "role": "user",
-                "content": f"""Task Description: {task_description}
-
-Assignee Information:
-- Name: {assignee_info.get('name', 'Unknown')}
-- Department: {assignee_info.get('department', 'Unknown')}
-- Role: {assignee_info.get('role', 'Unknown')}
-
-Generate professional JIRA ticket details for this task."""
-            }
-        ]
-
-        result = self.provider.generate_response(messages, temperature=0.3, max_tokens=800)
-
-        if result['success']:
-            try:
-                # Try to parse JSON response
-                jira_details = json.loads(result['response'])
-                self.log_callback("JIRA_GENERATION_SUCCESS", "Generated structured JIRA details")
-                return {
-                    'success': True,
-                    'title': jira_details.get('title', task_description[:60] + "..."),
-                    'description': jira_details.get('description', task_description),
-                    'priority': jira_details.get('priority', 'normal'),
-                    'tags': jira_details.get('tags', ['general']),
-                    'estimated_effort': jira_details.get('estimated_effort', 3)
-                }
-            except json.JSONDecodeError:
-                # Fallback if JSON parsing fails
-                self.log_callback("JIRA_JSON_PARSE_ERROR", "Failed to parse JSON, using fallback", "WARNING")
-                return {
-                    'success': True,
-                    'title': task_description[:60] + "..." if len(task_description) > 60 else task_description,
-                    'description': result['response'],
-                    'priority': 'normal',
-                    'tags': ['general'],
-                    'estimated_effort': 3
-                }
-        else:
-            self.log_callback("JIRA_GENERATION_ERROR", result['error'], "ERROR")
-            return {
-                'success': False,
-                'error': result['error'],
-                'title': task_description[:60] + "..." if len(task_description) > 60 else task_description,
-                'description': task_description,
-                'tags': ['general']
-            }
+        """Get current LLM provider name"""
+        return self.llm_service.get_current_provider()

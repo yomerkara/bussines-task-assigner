@@ -1,0 +1,28 @@
+2025-09-24 18:09:33,756 - __main__ - INFO - Application starting...
+2025-09-24 18:09:36,056 - numexpr.utils - INFO - Note: NumExpr detected 11 cores but "NUMEXPR_MAX_THREADS" not set, so enforcing safe limit of 8.
+2025-09-24 18:09:36,056 - numexpr.utils - INFO - NumExpr defaulting to 8 threads.
+2025-09-24 18:09:36,499 - __main__ - INFO - Starting Streamlit application...
+2025-09-24 18:09:36,518 - utils.logging - INFO - [JSON_FILE_LOADED] Successfully loaded employees.json
+2025-09-24 18:09:36,518 - utils.logging - INFO - [AD_CONVERSION_START] Converting 5 AD users
+2025-09-24 18:09:36,518 - utils.logging - INFO - [MANAGER_LOOKUP_BUILT] Built manager lookup for 5 users
+2025-09-24 18:09:36,518 - utils.logging - INFO - [CONVERTING_USER_1] Converting user: elif.nur
+2025-09-24 18:09:36,518 - utils.logging - INFO - [USER_1_MANAGER_FOUND] Manager: Mert Yıldız
+2025-09-24 18:09:36,518 - utils.logging - INFO - [USER_1_CONVERTED] {'name': 'Elif Nur', 'email': 'elif.nur@audexia.com', 'department': 'IT', 'role': 'IT Specialist', 'manager': 'Mert Yıldız'}
+2025-09-24 18:09:36,518 - utils.logging - INFO - [CONVERTING_USER_2] Converting user: omer.kara
+2025-09-24 18:09:36,518 - utils.logging - INFO - [USER_2_MANAGER_FOUND] Manager: Selin Kaya
+2025-09-24 18:09:36,518 - utils.logging - INFO - [USER_2_CONVERTED] {'name': 'Ömer Kara', 'email': 'omer.kara@audexia.com', 'department': 'Engineering', 'role': 'Team Lead', 'manager': 'Selin Kaya'}
+2025-09-24 18:09:36,518 - utils.logging - INFO - [CONVERTING_USER_3] Converting user: selin.kaya
+2025-09-24 18:09:36,518 - utils.logging - INFO - [USER_3_MANAGER_FOUND] Manager: Ahmet Can
+2025-09-24 18:09:36,518 - utils.logging - INFO - [USER_3_CONVERTED] {'name': 'Selin Kaya', 'email': 'selin.kaya@audexia.com', 'department': 'Engineering', 'role': 'Engineering Manager', 'manager': 'Ahmet Can'}
+2025-09-24 18:09:36,518 - utils.logging - INFO - [CONVERTING_USER_4] Converting user: mert.yildiz
+2025-09-24 18:09:36,518 - utils.logging - INFO - [USER_4_MANAGER_FOUND] Manager: Ahmet Can
+2025-09-24 18:09:36,518 - utils.logging - INFO - [USER_4_CONVERTED] {'name': 'Mert Yıldız', 'email': 'mert.yildiz@audexia.com', 'department': 'IT', 'role': 'IT Manager', 'manager': 'Ahmet Can'}
+2025-09-24 18:09:36,518 - utils.logging - INFO - [CONVERTING_USER_5] Converting user: ahmet.can
+2025-09-24 18:09:36,518 - utils.logging - INFO - [USER_5_CONVERTED] {'name': 'Ahmet Can', 'email': 'ahmet.can@audexia.com', 'department': 'Executive', 'role': 'CTO', 'manager': 'None'}
+2025-09-24 18:09:36,518 - utils.logging - INFO - [DEPARTMENT_SUMMARY] {'IT': 2, 'Engineering': 2, 'Executive': 1}
+2025-09-24 18:09:36,518 - utils.logging - INFO - [AD_CONVERSION_COMPLETE] Successfully converted 5 employees
+2025-09-24 18:09:36,518 - utils.logging - INFO - [EMPLOYEE_DATA_LOADED] Loaded 5 employees total
+2025-09-24 18:09:36,518 - utils.logging - INFO - [DIRECTORY_LOADING] Loading 5 employees into directory
+2025-09-24 18:09:36,518 - utils.logging - INFO - [BUILDING_LOOKUP_TABLES] Building employee lookup tables
+2025-09-24 18:09:36,518 - utils.logging - INFO - [LOOKUP_TABLES_BUILT] {'email_entries': 5, 'username_entries': 5, 'first_name_entries': 5}
+2025-09-24 18:09:36,518 - utils.logging - INFO - [DIRECTORY_LOADED] Successfully loaded 5 employees
