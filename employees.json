@@ -1,0 +1,165 @@
+{
+  "users": [
+    {
+      "objectGUID": "3f1d5ace-4b20-4f0a-9b5f-ddd8b1234567",
+      "distinguishedName": "CN=Elif Nur,OU=IT,DC=audexia,DC=com",
+      "name": "Elif Nur",
+      "displayName": "Elif Nur",
+      "sAMAccountName": "elif.nur",
+      "userPrincipalName": "elif.nur@audexia.com",
+      "mail": "elif.nur@audexia.com",
+      "givenName": "Elif",
+      "sn": "Nur",
+      "department": "IT",
+      "title": "IT Specialist",
+      "manager": "CN=Mert Yıldız,OU=IT,DC=audexia,DC=com",
+      "manager_sAMAccountName": "mert.yildiz",
+      "whenCreated": "2023-01-15T08:30:45Z",
+      "whenChanged": "2025-09-20T12:10:12Z",
+      "lastLogonTimestamp": "2025-09-23T16:05:30Z",
+      "pwdLastSet": "2025-06-01T10:20:00Z",
+      "accountExpires": "Never",
+      "enabled": true,
+      "memberOf": [
+        "CN=ITDepartment,OU=Groups,DC=audexia,DC=com",
+        "CN=AllEmployees,OU=Groups,DC=audexia,DC=com",
+        "CN=GDrive-Access,OU=Groups,DC=audexia,DC=com"
+      ],
+      "otherAttributes": {
+        "telephoneNumber": "+90 212 123 4567",
+        "mobile": "+90 555 987 6543",
+        "employeeID": "EMP001",
+        "employeeType": "FullTime"
+      }
+    },
+    {
+      "objectGUID": "abcd1234-ef56-7890-1234-5678abcdef",
+      "distinguishedName": "CN=Ömer Kara,OU=Engineering,DC=audexia,DC=com",
+      "name": "Ömer Kara",
+      "displayName": "Ömer Kara",
+      "sAMAccountName": "omer.kara",
+      "userPrincipalName": "omer.kara@audexia.com",
+      "mail": "omer.kara@audexia.com",
+      "givenName": "Ömer",
+      "sn": "Kara",
+      "department": "Engineering",
+      "title": "Team Lead",
+      "manager": "CN=Selin Kaya,OU=Engineering,DC=audexia,DC=com",
+      "manager_sAMAccountName": "selin.kaya",
+      "whenCreated": "2021-05-10T09:15:00Z",
+      "whenChanged": "2025-08-01T14:22:10Z",
+      "lastLogonTimestamp": "2025-09-24T07:45:10Z",
+      "pwdLastSet": "2025-03-12T13:00:00Z",
+      "accountExpires": "Never",
+      "enabled": true,
+      "memberOf": [
+        "CN=EngineeringDepartment,OU=Groups,DC=audexia,DC=com",
+        "CN=AllEmployees,OU=Groups,DC=audexia,DC=com",
+        "CN=Jira-Project-Alpha,OU=Groups,DC=audexia,DC=com"
+      ],
+      "otherAttributes": {
+        "telephoneNumber": "+90 212 765 4321",
+        "employeeID": "EMP002",
+        "employeeType": "FullTime"
+      }
+    },
+    {
+      "objectGUID": "d4567e89-2345-6789-abcd-1234567890ab",
+      "distinguishedName": "CN=Selin Kaya,OU=Engineering,DC=audexia,DC=com",
+      "name": "Selin Kaya",
+      "displayName": "Selin Kaya",
+      "sAMAccountName": "selin.kaya",
+      "userPrincipalName": "selin.kaya@audexia.com",
+      "mail": "selin.kaya@audexia.com",
+      "givenName": "Selin",
+      "sn": "Kaya",
+      "department": "Engineering",
+      "title": "Engineering Manager",
+      "manager": "CN=Ahmet Can,OU=Executive,DC=audexia,DC=com",
+      "manager_sAMAccountName": "ahmet.can",
+      "whenCreated": "2020-09-01T10:00:00Z",
+      "whenChanged": "2025-09-18T09:55:00Z",
+      "lastLogonTimestamp": "2025-09-24T08:12:00Z",
+      "pwdLastSet": "2025-02-20T09:45:00Z",
+      "accountExpires": "Never",
+      "enabled": true,
+      "memberOf": [
+        "CN=EngineeringManagers,OU=Groups,DC=audexia,DC=com",
+        "CN=AllEmployees,OU=Groups,DC=audexia,DC=com"
+      ],
+      "otherAttributes": {
+        "employeeID": "EMP003",
+        "employeeType": "FullTime"
+      }
+    },
+    {
+      "objectGUID": "fa12bcde-9876-5432-abcd-6789fedcba12",
+      "distinguishedName": "CN=Mert Yıldız,OU=IT,DC=audexia,DC=com",
+      "name": "Mert Yıldız",
+      "displayName": "Mert Yıldız",
+      "sAMAccountName": "mert.yildiz",
+      "userPrincipalName": "mert.yildiz@audexia.com",
+      "mail": "mert.yildiz@audexia.com",
+      "givenName": "Mert",
+      "sn": "Yıldız",
+      "department": "IT",
+      "title": "IT Manager",
+      "manager": "CN=Ahmet Can,OU=Executive,DC=audexia,DC=com",
+      "manager_sAMAccountName": "ahmet.can",
+      "enabled": true,
+      "memberOf": [
+        "CN=ITDepartment,OU=Groups,DC=audexia,DC=com",
+        "CN=AllEmployees,OU=Groups,DC=audexia,DC=com"
+      ],
+      "otherAttributes": {
+        "employeeID": "EMP004",
+        "employeeType": "FullTime"
+      }
+    },
+    {
+      "objectGUID": "1234abcd-5678-efgh-ijkl-9876abcd5432",
+      "distinguishedName": "CN=Ahmet Can,OU=Executive,DC=audexia,DC=com",
+      "name": "Ahmet Can",
+      "displayName": "Ahmet Can",
+      "sAMAccountName": "ahmet.can",
+      "userPrincipalName": "ahmet.can@audexia.com",
+      "mail": "ahmet.can@audexia.com",
+      "givenName": "Ahmet",
+      "sn": "Can",
+      "department": "Executive",
+      "title": "CTO",
+      "manager": null,
+      "enabled": true,
+      "memberOf": [
+        "CN=Executives,OU=Groups,DC=audexia,DC=com",
+        "CN=AllEmployees,OU=Groups,DC=audexia,DC=com"
+      ],
+      "otherAttributes": {
+        "employeeID": "EMP005",
+        "employeeType": "FullTime"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "ITDepartment",
+      "members": ["elif.nur", "mert.yildiz"]
+    },
+    {
+      "name": "EngineeringDepartment",
+      "members": ["omer.kara", "selin.kaya"]
+    },
+    {
+      "name": "EngineeringManagers",
+      "members": ["selin.kaya"]
+    },
+    {
+      "name": "Executives",
+      "members": ["ahmet.can"]
+    },
+    {
+      "name": "AllEmployees",
+      "members": ["elif.nur", "mert.yildiz", "omer.kara", "selin.kaya", "ahmet.can"]
+    }
+  ]
+}
